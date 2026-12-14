@@ -1,6 +1,6 @@
 {
   "name": "project-context-kit",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Portable, config-driven project context system: budgeted cross-session memory, active docs discipline (domain vocabulary, design soul, codebase-design), a doc-freshness interview, a grep-based semantic drift checker, an authoring standard for agent-facing docs, and cross-machine continuity via git.",
   "author": {
     "name": "Ashley Martin"
