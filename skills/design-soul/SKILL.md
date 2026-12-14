@@ -1,6 +1,6 @@
 ---
 name: design-soul
-description: "Active discipline for a project's visual/interaction rules: design tokens, component conventions, and interaction rules, plus an optional scratch doc for half-formed ideas that graduate one-way into the canonical doc once solidified. Reads config.json's canonicalDocs entry tagged kind: \"design\" for the doc path (defaults to DESIGN.md if the project hasn't set one up yet). Triggers: design soul, design tokens, add a design token, component convention, interaction rule, design decision, graduate scratch, design scratch doc, what's our design system say about."
+description: "Active discipline for a project's design language — tokens, component conventions, interaction rules, design decisions — kept in its design doc (default DESIGN.md), with an optional scratch doc. Triggers: design tokens, component convention, interaction rule, design decision, graduate scratch."
 ---
 
 # Design Soul
@@ -95,14 +95,8 @@ Same 3-part test `domain-vocabulary` uses for when an ADR is warranted
 (hard to reverse; surprising without context; result of a real
 trade-off — all three required). If any is missing, it's just a
 token/convention row above, not an ADR. When all three hold, append under
-`## Decisions`, most recent last — identical format to `domain-vocabulary`'s:
-
-```markdown
-### <short title> — <date>
-- **Context:** [1-2 sentences]
-- **Decision:** [what was decided]
-- **Why:** [the actual reason]
-```
+`## Decisions`, most recent last, in the ADR-lite format defined in
+`../domain-vocabulary/SKILL.md` → "Record a decision".
 
 ### Scratch / staging doc (optional)
 

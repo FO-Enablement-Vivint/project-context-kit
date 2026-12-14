@@ -1,6 +1,6 @@
 ---
 name: interview-me
-description: "A relentless interview to sharpen a plan or design — runs frontier-interview, then just reports the resolved decisions back. Use when the user wants to stress-test their thinking on something, or asks to be interviewed/grilled about a plan or idea. Triggers: interview me, sharpen this plan, stress-test this idea, work the frontier on this, grill me on this."
+description: "Interview the user to sharpen a plan, design, or idea, then report the resolved decisions without writing them anywhere. Triggers: interview me, grill me on this, stress-test this idea, sharpen this plan."
 ---
 
 # Interview Me

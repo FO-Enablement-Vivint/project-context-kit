@@ -89,3 +89,20 @@
   budget and synthesizes. No byte/token cap (see `.agents/out-of-scope.md`).
 - **Why:** The lints name the actual failure so the fix is obvious; a total
   size cap would fire on the same files without saying what's wrong.
+
+### Remove the local memory cache; move the lock into `.git/` — 2026-12-14
+- **Context:** `session-start` copied the memory file into a per-machine
+  cache every session, `wrap-up` refreshed it, and `doctor` diffed it, but
+  no skill ever read the cache to make a decision. The advisory lock next
+  to it recorded `$$`, the PID of a one-shot shell that had already
+  exited, so every lock read as stale.
+- **Decision:** Dropped the cache, the COLD START flag, and doctor's
+  coherency check; `doctor` offers to delete leftovers. The lock moved to
+  `git rev-parse --git-path project-context-kit.lock` with a random
+  session id, host, and timestamp, stale after 30 minutes or on another
+  host, removed only by the session that wrote it.
+- **Why:** A copy with no reader is pure sediment and a second place to
+  write state by mistake. A PID can't identify an agent session whose
+  every command is a new process; a session id plus a TTL can, and
+  `.git/` keeps the lock per-clone and out of commits with no ignore
+  rule.

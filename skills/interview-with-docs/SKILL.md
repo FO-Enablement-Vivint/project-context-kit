@@ -1,6 +1,6 @@
 ---
 name: interview-with-docs
-description: "A relentless interview to sharpen a plan or design, which also routes resolved decisions into the project's domain-vocabulary and/or design-soul docs as they're settled. Use when the user wants to be interviewed about something AND have the outcome actually land in a canonical doc, not just discussed. Triggers: interview me and write it down, grill me with docs, sharpen this and record it, interview with docs."
+description: "Interview the user to sharpen a plan or design and record each settled decision in the domain-vocabulary or design-soul doc as it's made. Triggers: interview me and write it down, grill me with docs, sharpen this and record it."
 ---
 
 # Interview With Docs

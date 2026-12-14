@@ -1,42 +1,36 @@
-# Optional SessionStart Hook
+# Optional hooks
 
-An opt-in Cortex Code Desktop `SessionStart` hook that automates the
-mechanical half of `session-start` — the `git pull` and local-cache sync —
-so a session already has fresh context before anyone types a word.
+Two opt-in Cortex Code hooks that automate mechanical parts of this kit's
+lifecycle: a `SessionStart` hook for the git pull, and a `PreCompact` hook
+that reminds the agent to save Session State before context is
+summarized. Both events are documented for CoCo CLI and Desktop
+([extensibility](https://docs.snowflake.com/en/user-guide/cortex-code/extensibility),
+[Desktop hooks](https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-desktop/hooks)).
 
-## What this is (and isn't)
+## What hooks can and can't do
 
-Cortex Code hooks run a shell command and return plain text or JSON; they
-cannot invoke a skill or exercise agent judgment. That means this hook only
-ever automates the **deterministic** parts of `session-start`:
+A hook runs a shell command; its stdout comes back as plain text or JSON.
+It can't invoke a skill or exercise judgment, so these hooks only cover
+deterministic steps. Plan hygiene, the drift check, and every write to
+memory still happen in `session-start` / `wrap-up`.
 
-- `git fetch` + fast-forward pull (never a rebase — a hook has no way to
-  ask the user to resolve a conflict, so it must fail closed and say so,
-  never force through one)
-- Copying the canonical `memoryFile` into the local runtime cache
+Keep hook output to a short status line. A hook that fires often (any
+per-tool hook) prints nothing on success — output there lands in context
+on every call.
 
-It deliberately does **not** replace running `session-start` itself — Step
-3 (surfacing session state), Step 4 (plan hygiene), and Step 4b (drift
-check) all require reading and judgment a shell script can't do. The point
-of this hook is narrower: remove the "forgot to say session-start" failure
-mode for the git-sync/cache-sync mechanics specifically, by injecting that
-state as context before the first prompt.
+There is deliberately no `Stop` or `SessionEnd` hook for `wrap-up`. Those
+events can't gather confirmation, so anything they run is unattended —
+incompatible with `wrap-up`'s confirm-before-push review of the memory
+diff. Committing and pushing stay a human-confirmed, agent-run action.
 
-There is intentionally no equivalent `Stop`/`SessionEnd` hook for `wrap-up`.
-Those events can't gather confirmation, so anything they do runs
-unattended — incompatible with `wrap-up`'s "never push without asking"
-rule and the confirm-before-push memory-diff review. Committing and pushing
-stay a human-confirmed, agent-run action, not a fire-and-forget hook.
+## SessionStart: fast-forward pull
 
-## The script
-
-Save as `.snowflake/cortex/hooks/session-start-sync.sh` (project-local) and
-`chmod +x` it:
+Save as `.snowflake/cortex/hooks/session-start-sync.sh` (project-local)
+and `chmod +x` it:
 
 ```bash
 #!/bin/bash
-# SessionStart hook: fast-forward pull + local memory cache sync.
-# Never rebases, never forces — fails closed and says so on any conflict.
+# SessionStart hook: fast-forward pull only; leaves anything else for session-start.
 set -euo pipefail
 
 CONFIG=".snowflake/cortex/memory/config.json"
@@ -45,30 +39,53 @@ CONFIG=".snowflake/cortex/memory/config.json"
 MEMORY_FILE=$(node -pe "require('./$CONFIG').memoryFile" 2>/dev/null) || exit 0
 [ -n "$MEMORY_FILE" ] || exit 0
 
+STATUS="no remote"
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && git remote get-url origin >/dev/null 2>&1; then
   git fetch origin --quiet 2>/dev/null || true
   BRANCH=$(git branch --show-current)
-  if ! git merge-base --is-ancestor HEAD "origin/$BRANCH" 2>/dev/null; then
-    : # local has unpushed commits or diverged -- leave it for session-start to report, don't touch it
-  elif [ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/$BRANCH" 2>/dev/null)" ]; then
-    git merge --ff-only "origin/$BRANCH" --quiet 2>/dev/null || true
+  if [ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$BRANCH" 2>/dev/null)" ]; then
+    STATUS="up to date"
+  elif git merge --ff-only "origin/$BRANCH" --quiet 2>/dev/null; then
+    STATUS="fast-forwarded"
+  else
+    STATUS="diverged or local-ahead — left for session-start"
   fi
 fi
 
-LOCAL_MEM="$HOME/.snowflake/cortex/project-context-kit/cache/$(pwd | sed 's|^/||;s|/|-|g').md"
-mkdir -p "$(dirname "$LOCAL_MEM")"
-cp "$MEMORY_FILE" "$LOCAL_MEM" 2>/dev/null || true
-
-SESSION_STATE=$(grep -A2 '## Session State' "$MEMORY_FILE" 2>/dev/null | tail -n +2 || true)
-BRANCH_NOW=$(git branch --show-current 2>/dev/null || echo "unknown")
-printf 'project-context-kit: pulled %s, memory cache synced.\nLast recorded session state:\n%s\n' "$BRANCH_NOW" "$SESSION_STATE"
+SESSION_STATE=$(grep -A1 '## Session State' "$MEMORY_FILE" 2>/dev/null | tail -n +2 || true)
+printf 'project-context-kit: %s (%s).\nLast recorded session state: %s\n' \
+  "$(git branch --show-current 2>/dev/null || echo unknown)" "$STATUS" "$SESSION_STATE"
 ```
 
-## Wiring it up
+It never rebases or forces: a hook can't ask the user how to resolve a
+divergence, so it fails closed and reports it.
 
-Add to `.snowflake/cortex/settings.json` (or `.cortex/settings.json`) in the
-project — workspace-scoped, not global, since the script assumes it's
-running from the project root:
+## PreCompact: save Session State first
+
+Compaction summarizes the conversation, which can drop details the next
+`wrap-up` needs. This hook prints a reminder; the agent decides whether
+anything changed. Save as `.snowflake/cortex/hooks/pre-compact-reminder.sh`
+and `chmod +x` it:
+
+```bash
+#!/bin/bash
+# PreCompact hook: remind the agent to record Session State before compaction.
+CONFIG=".snowflake/cortex/memory/config.json"
+[ -f "$CONFIG" ] || exit 0
+MEMORY_FILE=$(node -pe "require('./$CONFIG').memoryFile" 2>/dev/null) || exit 0
+printf 'project-context-kit: before compacting, if active work or Next items changed, update the Session State bullet in %s (wrap-up Step 1 rules).\n' "$MEMORY_FILE"
+```
+
+The docs confirm `PreCompact` fires before compaction and can't block it;
+they don't state whether a `PreCompact` hook's stdout reaches the agent
+before the summary is written. If the reminder doesn't appear in your
+sessions, this hook does nothing harmful — remove it.
+
+## Wiring them up
+
+Add to `.snowflake/cortex/settings.json` (or `.cortex/settings.json`) in
+the project — workspace-scoped, since the scripts assume they run from the
+project root. Include only the hooks you want:
 
 ```json
 {
@@ -77,11 +94,15 @@ running from the project root:
       {
         "matcher": "",
         "hooks": [
-          {
-            "type": "command",
-            "command": "./.snowflake/cortex/hooks/session-start-sync.sh",
-            "timeout": 15
-          }
+          { "type": "command", "command": "./.snowflake/cortex/hooks/session-start-sync.sh", "timeout": 15 }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "matcher": "",
+        "hooks": [
+          { "type": "command", "command": "./.snowflake/cortex/hooks/pre-compact-reminder.sh", "timeout": 5 }
         ]
       }
     ]
@@ -89,15 +110,12 @@ running from the project root:
 }
 ```
 
-The hook's stdout becomes `additionalContext` for the new session — the
-agent sees the pulled branch and last recorded session state before the
-user's first message, but should still run `session-start` explicitly for
-plan hygiene and the full report.
+The `SessionStart` hook's stdout becomes context for the new session; run
+`session-start` anyway for plan hygiene and the full report.
 
 ## Why this is opt-in, not installed by `bootstrap`
 
-Hooks are a user/workspace-scoped setting this plugin has no business
-writing into automatically — `bootstrap` mentions this file exists and
-where to find it, nothing more. Installing a hook silently would also mean
-silently changing what runs before every session in a project, which is
-exactly the kind of unattended behavior the rest of this plugin avoids.
+Hooks are a user/workspace setting that changes what runs around every
+session in a project. `bootstrap` points at this file and leaves the
+install to the user, consistent with the rest of this plugin's
+confirm-first behavior.

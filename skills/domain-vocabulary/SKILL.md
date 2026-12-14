@@ -1,6 +1,6 @@
 ---
 name: domain-vocabulary
-description: "Active glossary/ADR-lite discipline for a project's domain terms: define terms, challenge fuzzy language before it spreads through the codebase, stress-test relationships with concrete scenarios, cross-reference stated rules against actual code, and record short decision records inline as they're made. Reads config.json's canonicalDocs entry tagged kind: \"vocabulary\" for the doc path (defaults to CONTEXT.md if the project hasn't set one up yet; supports multi-context CONTEXT-MAP.md projects). Triggers: define term, add to glossary, what do we mean by, domain vocabulary, sharpen this term, that's a fuzzy term, add an ADR, record this decision, vocabulary doc, glossary, does the code actually do that, edge case for this term, multiple contexts, CONTEXT-MAP."
+description: "Active glossary and ADR-lite discipline for a project's domain terms, kept in its vocabulary doc (default CONTEXT.md). Triggers: define term, what do we mean by, that's a fuzzy term, record this decision, does the code actually do that, edge case for this term, multiple contexts."
 ---
 
 # Domain Vocabulary
@@ -76,7 +76,7 @@ yourself — surface it and let the next `wrap-up` (or the user) commit.
 Add a `| Term | Definition | Avoid |` row. Keep the definition to one
 sentence — if it needs more, that's a sign the term is actually a decision
 (route it through "Record a decision" below instead). `Avoid` lists
-synonyms that should NOT be used interchangeably once this term is defined
+synonyms the codebase stops using interchangeably once this term is defined
 (e.g. `Term: "tenant"`, `Avoid: "customer, org, account"` if this codebase
 distinguishes those). Leave `Avoid` blank if there's no real synonym
 confusion risk.

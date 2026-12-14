@@ -1,6 +1,6 @@
 ---
 name: codebase-design
-description: "Shared vocabulary for designing deep modules: module, interface, depth, seam, adapter, leverage, locality. Use when the user wants to design or improve a module's interface, find where a seam should go, make code more testable, or is deciding whether a chunk of code deserves its own abstraction. Triggers: deep module, shallow module, where should this seam go, is this interface too big, hard to test this, should I extract this into its own thing, module design, interface design, deletion test."
+description: "Shared vocabulary for designing deep modules — module, interface, depth, seam, adapter, leverage, locality. Triggers: deep module, where should this seam go, is this interface too big, hard to test this, should I extract this, deletion test."
 ---
 
 # Codebase Design
@@ -104,21 +104,6 @@ When designing an interface, ask:
   the wrong shape.
 - **One adapter means a hypothetical seam. Two adapters means a real one.**
   Don't introduce a seam unless something actually varies across it.
-
-## Designing for testability
-
-Good interfaces make testing natural:
-
-1. **Accept dependencies, don't create them.** A module that constructs its
-   own collaborators (a database client, an HTTP client) internally can
-   only be tested against the real thing; one that receives them through
-   its interface can be tested against a fake.
-2. **Return results, don't produce side effects.** A function that computes
-   and returns a value is trivial to assert on; one that mutates shared
-   state as its only observable effect forces the test to inspect that
-   state indirectly.
-3. **Small surface area.** Fewer methods means fewer tests needed. Fewer
-   parameters means simpler test setup.
 
 ## Relationships
 

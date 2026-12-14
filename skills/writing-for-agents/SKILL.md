@@ -1,6 +1,6 @@
 ---
 name: writing-for-agents
-description: "Reference for writing any document an agent consumes: a skill's SKILL.md, an AGENTS.md/CLAUDE.md, or a doc reached by a pointer from one. Covers context pointers, progressive disclosure, completion-criteria rigor, leading words, and pruning against duplication and sediment. Triggers: writing a skill, editing SKILL.md, writing AGENTS.md, writing CLAUDE.md, this skill feels verbose, tighten this doc, is this a no-op, skill authoring, agent-facing docs."
+description: "Authoring standard for any document an agent reads — a SKILL.md, AGENTS.md/CLAUDE.md, or a doc behind a pointer: context pointers, progressive disclosure, completion criteria, leading words, pruning. Triggers: writing a skill, editing SKILL.md, writing AGENTS.md, tighten this doc, is this a no-op."
 ---
 
 # Writing For Agents
@@ -125,7 +125,10 @@ discipline** (touched inline, not batched at wrap-up). Reuse these exactly
 drags the forbidden behavior into context and makes it *more* available,
 not less. Prompt the positive — state the target behavior — so the banned
 one is never spoken. A prohibition earns its place only as a hard guardrail
-you cannot phrase positively.
+you cannot phrase positively. Emphasis follows the same rule: current
+models follow plain instructions closely, so all-caps `MUST`/`NEVER` and
+"if in doubt, always..." push them past the intended behavior. State the
+rule and its reason in normal type.
 
 ## Pruning
 

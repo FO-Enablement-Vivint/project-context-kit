@@ -1,6 +1,6 @@
 ---
 name: help
-description: "Explain how the project-memory system works, either generically (if this project isn't set up yet) or concretely using this project's actual config.json and memory file. Also maps how all skills in this kit relate to each other. Triggers: how do I use project memory, project memory help, explain the memory system, what does wrap-up do, what does session-start do, is this project set up for memory tracking, memory system guide, how do these skills fit together, what skills does this kit have, which skill should I use."
+description: "Explain this kit's project-memory system — concretely from this project's config.json when set up, generically otherwise — and which skill to use when. Triggers: project memory help, what does wrap-up do, is this project set up, which skill should I use."
 ---
 
 # Project Memory — Help
@@ -24,27 +24,21 @@ If `config.json` doesn't exist, explain the system generically and point at
 ```
 This project hasn't set up the project-memory system yet.
 
-Three core commands, once bootstrapped:
-- bootstrap  — one-time setup: creates a budgeted memory file, a config
-  file, and (optionally) a lightweight ownership doc.
-- session-start — run at the start of every session: syncs git, warms the
-  local memory cache, surfaces active plans.
-- wrap-up — run at the end of every session: updates memory (within a hard
-  size budget), checks for patterns worth promoting into a permanent doc,
-  runs your quality gate, commits (never pushes without asking).
+- bootstrap — one-time setup: a budgeted, git-tracked memory file, a
+  config file, and (optionally) canonical/ownership docs.
+- session-start — every session start: git sync, read memory, surface
+  active plans.
+- wrap-up — every session end: update memory within its budget, promote
+  patterns into permanent docs, run the quality gate, commit, and push
+  only after you confirm.
 
-Plus optional discipline skills bootstrap can also set up: doctor (audit
-an existing setup for drift), domain-vocabulary and design-soul (active,
-inline glossary/design docs — not just batch-written at wrap-up), and
-semantic-registry (opt-in grep-based drift checker, runs as part of
-wrap-up's quality gate once configured).
+Optional: doctor (audit an existing setup), domain-vocabulary and
+design-soul (inline glossary/design docs), semantic-registry (grep-based
+drift checker that runs in wrap-up's quality gate).
 
-Memory model: a single git-tracked file is the source of truth. It's
-synced to a local runtime cache on this machine, and to any other machine
-via git push/pull. The system enforces a hard budget on that file
-specifically so it stays skimmable — memory holds ONLY session state and
-non-obvious gotchas, never anything a codebase read or a docs file already
-covers.
+The memory file is the single source of truth, shared across machines via
+git push/pull. Its budget keeps it to session state and non-obvious
+gotchas — never what the code or a canonical doc already says.
 
 Run bootstrap to get started.
 ```
@@ -78,7 +72,7 @@ This project's memory system:
   mention it can now be opted into via semantic-registry)>
 
 Typical session:
-1. Run session-start — syncs git, warms memory, shows what's active.
+1. Run session-start — syncs git, reads memory, shows what's active.
 2. Do the work.
 3. Run wrap-up (or "wrap lite" for a small fix, "sprint wrap up" if you're
    consolidating multiple unwrapped sessions) — updates memory, checks for
@@ -123,16 +117,15 @@ Underneath both:
 
 ## Common sub-questions to answer inline
 
-- **"What's cold start?"** — The local memory cache (per-machine, not
-  git-tracked) starts empty on a new machine or right after a fresh clone.
-  `session-start` detects this and re-seeds the cache from the git-tracked
-  memory file, so the agent isn't working from zero context even on a
-  brand-new machine.
-- **"Lite vs full vs sprint wrap?"** — Lite: work's already committed,
-  just sync memory. Full: there's uncommitted work, a possible pattern to
-  promote, or the quality gate should run. Sprint: multiple sessions have
-  gone by without wrapping — consolidate and re-synthesize memory once
-  instead of layering edits.
+- **"Is this the same as my harness's own memory?"** — No. Cortex Code's
+  memory tool and Claude Code's auto memory are per-user and per-machine;
+  this kit's memory file is git-tracked project state shared across
+  machines and teammates. They coexist — write project state to
+  `memoryFile`, and leave the harness's memory to the harness.
+- **"Lite vs full vs sprint wrap?"** — Lite: one small logical change
+  (committed or not), nothing to promote or archive. Full: anything more.
+  Sprint: several sessions went by without a wrap — consolidate and
+  re-synthesize memory once instead of layering edits.
 - **"Why does memory have a size budget?"** — Without one, memory
   accumulates session narrative and starts duplicating docs that already
   cover the same ground — it stops being skimmable and agents stop trusting

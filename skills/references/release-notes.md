@@ -1,213 +1,157 @@
-# Release Notes (Single-File HTML One-Pager, Living Doc)
+# Release Notes (Living Doc)
 
-Loaded by `wrap-up/SKILL.md` Step 5 when `config.json`'s `releaseNotesFile` is
-set. Produces a single-file HTML changelog aimed at stakeholders — not
-developers. It is **additive by default** (each run inserts one new dated
-entry) **plus a light living-doc maintenance pass every run**: old entries
-collapse into a summary, and content that's been verifiably superseded gets
-removed. This keeps the page useful as an ongoing reference rather than an
-ever-growing, never-edited log.
+Loaded by `../wrap-up/SKILL.md` Step 5 when `config.json`'s
+`releaseNotesFile` is set. Maintains one stakeholder-facing changelog —
+written for users, not developers. Each run inserts one new dated entry,
+then a light living-doc pass collapses old entries into a summary and
+removes verifiably superseded content, so the page stays a useful
+reference rather than an ever-growing log.
 
 Adapted from [tilomitra/release-kit-claude-skills](https://github.com/tilomitra/release-kit-claude-skills)'
-`release-notes` skill (MIT License) — same signal-gathering hierarchy and
-writing rules, retargeted from a one-shot markdown doc to an append-and-prune
-HTML page, with a fallback path for projects that have no GitHub remote or PR
-workflow (common for projects using this plugin — e.g. `therm-incentive` has
-no remote configured at all).
+`release-notes` skill (MIT License) — same signal-gathering hierarchy,
+retargeted to an append-and-prune file, with a git-only fallback for
+projects that have no GitHub remote or PR workflow.
 
-## Before writing any HTML
+## Output format
 
-**Load the `html-authoring` skill first.** It owns the sandbox rules this
-file must follow: no CDN/external scripts, no `eval`, no runtime network
-calls, only the vendored `/libs/` libraries, responsive/light-dark CSS. This
-reference covers only what's release-notes-specific — signal gathering,
-categorization, writing rules, and the append/prune mechanics below.
+Chosen by `releaseNotesFile`'s extension:
+
+- **`.md` (default)** — plain markdown, the format below.
+- **`.html`** — a single-file HTML page. Requires an `html-authoring`
+  skill in this session for its sandbox rules (no CDN or external scripts,
+  no runtime network calls, light/dark CSS). If none is available, tell
+  the user and offer to switch `releaseNotesFile` to a `.md` path rather
+  than improvising HTML rules. Map the markdown structure below onto
+  `<section class="release-entry" data-date="...">` elements, and use
+  `<meta name="release-notes-since-commit" content="<sha>">` in `<head>`
+  as the anchor.
 
 ## The since-commit anchor
 
-Incremental "what's new since last run" tracking lives in a dedicated,
-hidden element — **not** on any visible entry — so visible entries can be
-freely collapsed or pruned without ever breaking this mechanic:
+The diff range for each run comes from one hidden anchor, never from a
+visible entry — so entries can be collapsed or pruned without breaking it.
+In markdown it's the file's first line:
 
-```html
-<meta name="release-notes-since-commit" content="<full HEAD sha at this run>">
+```markdown
+<!-- release-notes-since-commit: <full HEAD sha at the last run> -->
 ```
 
-Place it in `<head>`. On every run, this is the **only** thing that
-determines the diff range, and it is always updated **in place** (replace
-the `content` value), never duplicated or appended.
+Update it in place every run; there is only ever one.
 
-**Migration for files created before this mechanic existed:** if
-`releaseNotesFile` already exists, has one or more `.release-entry`
-sections, but has **no** `release-notes-since-commit` meta tag yet, fall
-back once to reading the topmost entry's `data-since-commit` attribute as
-the starting point for this run — then add the meta tag as part of this
-run's write, so every subsequent run uses it.
+**Older HTML files** that predate the meta tag: read the topmost entry's
+`data-since-commit` attribute once, then add the meta tag in this run's
+write.
 
-## Step 1: Determine what's new since the last entry
+## Step 1: Determine what's new
 
-- If the meta tag from above exists, use its `content` value as the
-  starting commit: `git log <that-sha>..HEAD`.
-- Else if the file exists with entries but no meta tag yet, use the
-  migration fallback above.
-- Else (file doesn't exist, or exists with no entries at all), use a
-  sensible bound: the project's first commit for a small/new repo, or the
-  last N commits if the repo is large and old.
-- Prefer git tags when the project actually uses them (`git describe --tags
-  --abbrev=0`), but don't require them — most projects using this plugin
-  commit straight to `main` with no tagging discipline, and tags are a
-  nice-to-have signal, not a prerequisite.
+- Anchor present → `git log <sha>..HEAD`.
+- File missing or without entries → the first commit for a small repo, or
+  the last N commits for a large old one.
+- If the project tags releases (`git describe --tags --abbrev=0`), use the
+  tag as a cross-check.
 
-## Step 2: Gather signals (in order of usefulness)
+## Step 2: Gather signals (most useful first)
 
-**If this project has a configured issue tracker with PRs** (check for a
-project-specific issue-tracker config doc — e.g. `docs/agents/issue-tracker.md`
-or similar, if some other tooling in this project maintains one — or just
-ask) — prefer these first, they carry the most intent:
+**With a PR/issue workflow** (look for a project issue-tracker doc, or
+ask):
 
 ```bash
 gh pr list --state merged --search "merged:>=$SINCE_DATE" --json number,title,body,labels --limit 100
 gh issue list --state closed --search "closed:>=$SINCE_DATE" --json number,title,body,labels --limit 100
 ```
 
-**Otherwise — the common case for a project using this plugin with no remote
-or no PR workflow — fall back directly to git**, in this order:
+**Otherwise, git**:
 
 ```bash
-git log --oneline <since>..HEAD                      # commit subjects
-git diff --stat <since>..HEAD                         # files changed, reveals scope
-git diff <since>..HEAD -- '*.ts' '*.tsx' '*.py' '*.go' '*.rs' '*.sql' ':!*.lock'   # actual code changes
-git diff <since>..HEAD -- '**/*.test.*' '**/*.spec.*' '**/test_*'   # test intent, often clearer than commit messages
-git diff <since>..HEAD -- 'package.json' '*.toml' '*.yaml' '*.yml' '*.env.example'   # config/dependency changes
+git log --oneline <since>..HEAD
+git diff --stat <since>..HEAD
+git diff <since>..HEAD -- '*.ts' '*.tsx' '*.py' '*.go' '*.rs' '*.sql' ':!*.lock'
+git diff <since>..HEAD -- '**/*.test.*' '**/*.spec.*' '**/test_*'
+git diff <since>..HEAD -- 'package.json' '*.toml' '*.yaml' '*.yml' '*.env.example'
 ```
 
-Commit messages are the **last** resort, not the first — they're often the
-least useful signal (see the source skill's own "fix stuff / wip / update
-deps" example). Diffs and test-description changes reveal intent even when
-messages don't.
+Diffs and test-description changes reveal intent better than commit
+subjects, which are the weakest signal.
 
 ## Step 3: Categorize
 
-**Audience tiers** — sort every change into one:
+**Audience** — every change goes in one tier:
 - **All users** — features and fixes everyone will notice
 - **Admins / power users** — config options, admin tools, access changes
-- **Developers** — API/SDK changes (only include this tier if the project
-  actually has a developer audience — most internal tools don't)
+- **Developers** — API/SDK changes (only if the project has a developer
+  audience)
 
-**Newsworthiness filter:**
+**Newsworthiness:**
 - **Headline** — the one thing worth leading with
-- **Worth mentioning** — a real improvement or fix, but not the headline
-- **Skip** — refactors, internal tooling, test-only changes, CI, memory/plan
-  hygiene chores (`chore(memory): ...`, plan archival commits). None of this
-  belongs in a stakeholder-facing page — it's already visible in git log for
-  anyone who needs it.
+- **Worth mentioning** — a real improvement or fix
+- **Skip** — refactors, internal tooling, test-only changes, CI, and
+  memory/plan chores (`chore(memory): ...`, plan archival); git log already
+  covers them for anyone who needs it
 
-## Step 4: Writing rules
+Describe user-facing benefit, not implementation ("You can now export
+reports as CSV"). When a change's user-facing impact is unclear, leave it
+out.
 
-- Lead with the most exciting change — what a user would actually want to
-  know about.
-- Write for the audience, not for developers: "You can now export reports as
-  CSV," not "Implement CSV serialization in ReportExporter."
-- Never mention file names, function names, or other implementation
-  internals.
-- Active voice: "Add dark mode," not "Dark mode was added."
-- Be specific about the benefit: "Search results now load 3x faster," not
-  "Improve performance."
-- If you can't tell what the user-facing impact is, omit the change
-  entirely — don't pad the page with guesses.
-- Keep it scannable: short bullets, not paragraphs.
-
-## Step 5: Confirm before writing
+## Step 4: Confirm the draft
 
 Show the drafted entry (headline + categorized bullets) and get explicit
-confirmation before inserting it — same as every other write in this
-package.
+confirmation before inserting it.
 
-## Step 6: Insert the entry (append)
+## Step 5: Insert the entry
 
-**If `releaseNotesFile` doesn't exist yet**, create it using the
-`html-authoring` skill's file structure template as the base, with the title
-"Release Notes", an empty body, and the `release-notes-since-commit` meta
-tag from Step 1 — then proceed as below.
+**New file**: create it with the anchor line, a `# Release Notes` heading,
+and a one-line intro.
 
-**Entry template** — one `<section>` per run:
+**Entry template** — one per run, inserted immediately above the newest
+existing entry (or below the intro for the first), so the page reads
+newest-first:
 
-```html
-<section class="release-entry" data-date="<YYYY-MM-DD>">
-  <h2>What's New — <YYYY-MM-DD></h2>
-  <p class="headline"><strong>Headline:</strong> <the one-line lead></p>
+```markdown
+## What's New — <YYYY-MM-DD>
 
-  <h3>New Features</h3>
-  <ul>
-    <li><strong>Feature name</strong> — user-facing benefit</li>
-  </ul>
+**Headline:** <the one-line lead>
 
-  <h3>Improvements</h3>
-  <ul><li>...</li></ul>
+### New Features
+- **Feature name** — user-facing benefit
 
-  <h3>Bug Fixes</h3>
-  <ul><li>...</li></ul>
-</section>
+### Improvements
+- ...
+
+### Bug Fixes
+- ...
 ```
 
-Omit any `<h3>` group with nothing in it — don't emit empty "Bug Fixes"
-headers. Note `data-since-commit` no longer lives on the entry itself — it
-moved to the `<meta>` tag above, so entries carry only `data-date`.
+Include only the `###` groups that have bullets. Then set the anchor to the
+full HEAD sha.
 
-**Insertion point:** immediately before the first existing
-`<section class="release-entry">` (or right after the page's intro
-paragraph if this is the first entry ever) — so the page always reads
-newest-first.
+## Step 6: Living-doc pass (every run)
 
-**Update the anchor:** set the `release-notes-since-commit` meta tag's
-`content` to the full HEAD sha for this run.
+The two moves below are the only edits ever made to earlier entries.
 
-## Step 6b: Living-doc maintenance pass (every run)
+**1. Retention collapse.** The 8 most recent entries (including the new
+one) keep full detail. For each older entry, add one line —
+`- **<date>** — <headline>` — to an `## Earlier Updates` section at the
+bottom (created on first need), newest-first, and remove the full entry.
+8 is fixed; changing it is an explicit conversation with the user.
 
-After Step 6's insertion, walk the page once more and tidy it. This is the
-one explicitly-scoped exception to "don't touch prior entries" — everything
-else in this doc still treats existing entries as untouchable outside these
-two specific moves:
+**2. Superseded and duplicate removal**, for full entries only:
+- **Superseded** — a later change reverted or removed what the bullet
+  describes. Confirm against the current codebase (grep for the flag,
+  command, or page) before concluding it's gone.
+- **Duplicate** — the same change appears in two entries (common for
+  incremental shipping); keep the most recent, most complete phrasing.
+- Remove a `###` group the removal empties, and an entry it empties
+  entirely (an emptied entry doesn't go to Earlier Updates either).
+- Age alone is never a reason to remove a bullet — retention collapse
+  handles age.
 
-**1. Retention collapse.** Keep full detail (headline + New
-Features/Improvements/Bug Fixes) for the **8 most recent** `.release-entry`
-sections (including the one just inserted). For anything older:
-- Ensure a `<section id="earlier-updates"><h2>Earlier Updates</h2><ul>...</ul></section>`
-  exists at the bottom of the page (create it once, on the first run that
-  needs it).
-- For each aging-out entry, add one `<li><strong><date></strong> — <headline
-  only, no sub-bullets></strong></li>` to that list, newest-first, then
-  remove the entry's full `<section>` from the main flow.
-- 8 is a fixed default for this skill, not a per-project config option —
-  if a project's cadence genuinely needs a different number, that's a
-  discussion to have explicitly with the user, not a silent per-run choice.
-
-**2. Stale/superseded content removal.** For entries still in full form,
-check each bullet against current reality:
-- **Superseded feature:** the bullet describes something a later change
-  reverted or removed. Confirm with a quick check against the current
-  codebase (grep for the referenced flag/command/page) before concluding
-  it's gone — don't guess from the bullet text alone.
-- **Duplicate across entries:** the same change is described in two
-  different entries (common when a feature shipped incrementally). Keep
-  the most recent/most complete phrasing, remove the earlier one.
-- If removing bullets empties an entry's `<h3>` group, remove that group;
-  if it empties the whole entry, remove the entry (and, if within the
-  retention window, don't add it to Earlier Updates either — it never
-  happened as far as the current page is concerned).
-- **Never** remove a bullet just because it's old — only for being
-  verifiably wrong (superseded) or redundant (duplicate). Age alone is
-  handled by retention collapse above, not this check.
-
-**Confirmation gate:** this pass can delete previously-published,
-stakeholder-visible content — a bigger deal than appending a new entry.
-Before writing, show the user: (a) which entries are being collapsed into
-Earlier Updates, and (b) which specific bullets/entries are being removed
-and why (superseded vs. duplicate). Get explicit confirmation, same as
-Step 5, before applying either move.
+**Confirmation gate:** this pass can delete stakeholder-visible content.
+Before writing, show (a) which entries collapse into Earlier Updates and
+(b) which bullets or entries are removed and why (superseded vs.
+duplicate), and get explicit confirmation.
 
 ## Attribution
 
-Signal-gathering hierarchy, categorization tiers, and writing rules adapted
-from [tilomitra/release-kit-claude-skills](https://github.com/tilomitra/release-kit-claude-skills)
+Signal-gathering hierarchy, categorization tiers, and writing approach
+adapted from [tilomitra/release-kit-claude-skills](https://github.com/tilomitra/release-kit-claude-skills)
 (MIT License).

@@ -1,6 +1,6 @@
 ---
 name: doctor
-description: "Audit an already-bootstrapped project-memory setup for drift: a stale configVersion against the installed plugin, dangling canonicalDocs/ownershipDoc paths, stale planSources, an over-budget memory file (including changelog-style Session State or paragraph-length bullets), a CLAUDE.md shadowing AGENTS.md, or a local runtime cache that's diverged from the git-tracked canonical file. Reports findings and fixes only with confirmation -- never silently. Triggers: doctor, memory doctor, audit memory, check memory setup, is memory drifted, fix memory drift, validate memory config, is this project's config out of date, what version was this bootstrapped with."
+description: "Audit and repair an already-bootstrapped project-memory setup: stale configVersion, dangling doc paths, unconfigured plan sources, an over-budget memory file, CLAUDE.md shadowing AGENTS.md, stale locks. Fixes only with confirmation. Triggers: doctor, audit memory, is memory drifted, is this config out of date."
 ---
 
 # Project Memory — Doctor
@@ -24,10 +24,8 @@ cat .snowflake/cortex/memory/config.json 2>/dev/null
 
 ## Step 1: Check plugin-version staleness
 
-Read this installed plugin's current version from
-`~/.snowflake/cortex/plugins/project-context-kit/.cortex-plugin/plugin.json`
-(or the actual install path, if different on this machine) and compare it
-against `config.json`'s `configVersion`:
+Read the installed version from the plugin root (`../references/paths.md`
+→ "Plugin root") and compare it against `config.json`'s `configVersion`:
 
 - **Missing entirely** (pre-1.0 project) — offer to backfill it to the
   current installed version, with confirmation, same as any other fix
@@ -35,7 +33,7 @@ against `config.json`'s `configVersion`:
 - **Matches** — nothing to report.
 - **Behind** — report it plainly: *"this project's config was bootstrapped
   with v`<configVersion>`; the plugin is now v`<installed version>` — check
-  `CHANGELOG.md` in the plugin's install directory for anything worth
+  `CHANGELOG.md` in the plugin root for anything worth
   opting into."* This is visibility only — doctor does not rewrite
   anything else based on this finding, and updating `configVersion` itself
   only happens with confirmation, identical to the backfill case above.
@@ -62,28 +60,20 @@ If `planSources` is **not** empty, skip this check — already configured.
 
 If it **is** empty, this may be intentional (the project genuinely doesn't
 track plans as files) or it may be stale (plan-tracking started after
-bootstrap and nothing ever revisited the config — this is exactly what
-happened on `therm-incentive`). Check the plan-directory conventions listed
-in `../references/paths.md`, using `find` rather than shell glob expansion
-(zsh errors on an unmatched glob before the command runs):
-
-```bash
-for dir in .snowflake/cortex/plans specs changes docs/plans; do
-  n=$(find "$dir" -maxdepth 1 -type f 2>/dev/null | grep -v /archive/ | wc -l | tr -d ' ')
-  [ "$n" != "0" ] && echo "$dir: $n file(s)"
-done
-```
+bootstrap and nothing ever revisited the config). Run the plan-directory
+loop from `../references/paths.md`.
 
 If any directory has files, report it and ask: "Found `<n>` file(s) in
-`<dir>` but `planSources` is empty — set it to `["<dir>/*.<ext>"]`?" Only
-write to `config.json` on explicit yes — same rule `references/config-schema.md`
-already states for this field ("always via explicit user confirmation,
-never silently").
+`<dir>` but `planSources` is empty — set it to `["<dir>/*.<ext>"]`?" Write
+`config.json` only on an explicit yes (`../references/config-schema.md`'s
+confirm-before-write rule).
 
 ## Step 3b: Check for a CLAUDE.md shadowing AGENTS.md
 
-Claude Code reads `CLAUDE.md` and ignores `AGENTS.md` when both exist, so
-conventions written to `AGENTS.md` silently never reach it:
+Claude Code reads `AGENTS.md` only when no `CLAUDE.md` exists on the
+project path (unless the user changed its project-instructions setting),
+so with both present, conventions written to `AGENTS.md` reach Claude
+Code only if `CLAUDE.md` imports it with `@AGENTS.md`:
 
 ```bash
 if [ -f AGENTS.md ] && [ -f CLAUDE.md ]; then
@@ -95,9 +85,13 @@ fi
 
 On `SHADOW`, show the user both files' contents and ask whether to merge
 anything unique from `CLAUDE.md` into `AGENTS.md` and replace `CLAUDE.md`
-with the single line `@AGENTS.md`. Never rewrite either file without that
-confirmation — `CLAUDE.md` may hold content another tool or teammate
-relies on.
+with the single line `@AGENTS.md`. Edit either file only after that confirmation —
+`CLAUDE.md` may hold content another tool or teammate relies on.
+
+With `AGENTS.md` and no `CLAUDE.md`, current Claude Code reads `AGENTS.md`
+directly, so nothing is wrong. Older versions (before v2.1.277) and some
+sessions can't read it directly; if the user relies on one of those, offer
+a one-line `CLAUDE.md` containing `@AGENTS.md`, with confirmation.
 
 ## Step 4: Check the memory budget right now
 
@@ -124,42 +118,26 @@ Compare the line count against `budgetLines`. Also flag:
   lines) over 300 characters. Bullets are one sentence; a paragraph-length
   bullet gets around the line budget.
 
-Don't fix any of these here; that's `wrap-up`'s synthesis job (see
-`memory-budget.md`'s Synthesis Trigger — any of the three counts as over
-budget). Doctor diagnoses, `wrap-up` treats.
+Report these and leave the fix to `wrap-up`'s synthesis (any of the three
+counts as over budget per `memory-budget.md`). Doctor diagnoses, `wrap-up`
+treats.
 
-## Step 5: Check local runtime cache coherency
+## Step 5: Machine-local leftovers and locks
 
-This skill's "local runtime cache" is a single flat file at a path
-exclusive to `project-context-kit` —
-`$HOME/.snowflake/cortex/project-context-kit/cache/<sanitized-cwd>.md`
-(sanitized: leading `/` stripped, remaining `/` replaced with `-`). It is
-supposed to be an exact mirror of the git-tracked canonical `memoryFile`,
-refreshed by `session-start` Step 2 every session — but nothing stops an
-agent from hand-editing it directly in a session where `session-start` was
-never invoked. When that happens, the two silently diverge.
+### Pre-1.3 cache leftovers
+
+Before 1.3.0 the plugin mirrored the memory file (and kept its lock) under
+`$HOME/.snowflake/cortex/project-context-kit/cache/`. Nothing reads those
+files any more:
 
 ```bash
-LOCAL_MEM="$HOME/.snowflake/cortex/project-context-kit/cache/$(echo "$PWD" | sed 's|^/||;s|/|-|g').md"
-diff "<config.json memoryFile>" "$LOCAL_MEM" 2>/dev/null
+ls "$HOME/.snowflake/cortex/project-context-kit/cache/" 2>/dev/null
 ```
 
-- No output → coherent, nothing to do.
-- Any diff, or `$LOCAL_MEM` missing entirely → report it. Fix by reusing
-  `session-start` Step 2's own logic verbatim (copy canonical → cache) —
-  don't reimplement it differently here:
-
-  ```bash
-  mkdir -p "$(dirname "$LOCAL_MEM")"
-  cp "<config.json memoryFile>" "$LOCAL_MEM"
-  ```
-
-  The canonical git-tracked file always wins this resync — never write the
-  cache's content back into canonical, even if the cache looks more
-  "complete." If the cache has content that genuinely belongs in project
-  memory, that's a sign the agent that wrote it skipped `session-start` and
-  should have written to canonical directly instead; call this out to the
-  user rather than silently absorbing it.
+If any exist, list them and offer to delete the directory. The git-tracked
+`memoryFile` is the only copy that matters; if a leftover differs from it,
+show the diff first so the user can rescue anything written there by
+mistake.
 
 ### Migration check (projects bootstrapped before this fix)
 
@@ -200,33 +178,10 @@ find "$OLD_DIR" -type f -newermt '-1 day' 2>/dev/null
 
 ### Stale concurrency lock check
 
-The lock's path and format are defined in `../references/paths.md`; this
-section only re-runs the same staleness check standalone, on demand.
-
-`session-start`/`wrap-up` write an advisory lock at
-`$HOME/.snowflake/cortex/project-context-kit/cache/<sanitized-cwd>.lock`
-while a git-sync step is in progress, and remove it on exit. A lock that
-survives — usually from a session that crashed or was force-killed mid-sync
-— is stale and gives every future `session-start` a false "another session
-is active" notice:
-
-```bash
-LOCK="$HOME/.snowflake/cortex/project-context-kit/cache/$(echo "$PWD" | sed 's|^/||;s|/|-|g').lock"
-if [ -f "$LOCK" ]; then
-  PID=$(grep '^pid=' "$LOCK" | cut -d= -f2)
-  HOST=$(grep '^host=' "$LOCK" | cut -d= -f2)
-  if [ "$HOST" = "$(hostname)" ] && kill -0 "$PID" 2>/dev/null; then
-    echo "Lock looks live: PID $PID is still running on this host."
-  else
-    echo "Lock is stale ($(cat "$LOCK")) — safe to remove: rm \"$LOCK\""
-  fi
-fi
-```
-
-Report a stale lock, offer to remove it — don't delete it silently, since a
-"live" verdict could be wrong for a session on a different host sharing the
-same synced repo path (rare, but the check is host-scoped for exactly this
-reason).
+Run the **Check only** snippet from `../references/paths.md`. A lock left
+by a crashed or force-killed session reads `STALE` and would give the next
+session a false notice; offer to remove it. Leave a `LIVE` lock alone and
+mention it — another session may be mid-sync.
 
 ## Step 6: Cross-machine remote status (informational only)
 
@@ -273,19 +228,18 @@ continuity currently looks like:
 ### Instruction files
 - <"no CLAUDE.md" | "CLAUDE.md is an @AGENTS.md shim" | "CLAUDE.md shadows AGENTS.md">
 
-### Local cache coherency
-- <"in sync" | "diverged — resynced from canonical" | "missing — seeded from canonical">
+### Machine-local state
+- Pre-1.3 cache: <"none" | "<N> leftover file(s) — offered deletion">
+- Lock: <"none" | "live (<age>)" | "stale — offered removal">
 
 ### Cross-machine remote status
 - <"no remote configured — memory is local-only on this machine" | "remote: <url>">
 ```
 
 Then apply only the fixes the user explicitly confirms (`configVersion`
-backfill, dangling-path removal, `planSources` update, `CLAUDE.md` shim). The cache resync
-(Step 5) and budget report (Step 4) don't need per-fix confirmation —
-resyncing the cache from canonical is always safe (canonical wins, by
-definition), and the budget check is read-only until `wrap-up` runs.
-Step 6's remote status is purely informational and never triggers a fix —
+backfill, dangling-path removal, `planSources` update, `CLAUDE.md` shim,
+leftover-cache deletion, stale-lock removal). The budget report (Step 4) is
+read-only. Step 6's remote status is purely informational and never triggers a fix —
 there is nothing to confirm or apply.
 
 ## Stopping Points
@@ -294,6 +248,7 @@ there is nothing to confirm or apply.
 - ✋ Step 2: confirm before removing/editing a `canonicalDocs` entry, `ownershipDoc`, or `semanticRegistry` path
 - ✋ Step 3: confirm before writing `planSources` to `config.json`
 - ✋ Step 3b: confirm before editing `CLAUDE.md` or `AGENTS.md`
+- ✋ Step 5: confirm before deleting leftover cache files or a stale lock
 
 ## Output
 

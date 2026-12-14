@@ -39,7 +39,7 @@ trigger phrases read.
 
 None of this is script-enforced — it's a manual checklist:
 
-- Add/update its row in this README's skill table (one-liner should state
+- Add/update its row in `README.md`'s skill table (one-liner should state
   the skill's *defining constraint* — what makes it behave differently
   from the obvious default — not just name its topic).
 - If it reads or writes `config.json`, note the field(s) it owns in

@@ -52,14 +52,22 @@ kit's equivalent is `domain-vocabulary`. Renaming to match would cost a
 5+ files, for zero behavior change — the names already mean the same thing
 in context. Not worth it.
 
-## No speculative skill frontmatter (`disable-model-invocation`, `allowed-tools`)
+## No speculative skill frontmatter (`disable-model-invocation`, `allowed-tools`, `tools`)
 
 `disable-model-invocation` isn't in the Agent Skills spec, and
-`allowed-tools` is experimental there; neither is confirmed to do anything
-in CoCo's `skill` tool, which routes off `description` alone. A field that
-looks like a guarantee but isn't enforced is worse than none — readers
-trust it. `bootstrap` carried `disable-model-invocation` until 1.2.0; it
-was removed. Revisit only if CoCo documents support for either field.
+`allowed-tools` is experimental there; CoCo's docs document neither for
+skills. A field that looks like a guarantee but isn't enforced is worse
+than none — readers trust it. `bootstrap` carried
+`disable-model-invocation` until 1.2.0; it was removed.
+
+Rechecked 2026-12-14: CoCo's
+[extensibility docs](https://docs.snowflake.com/en/user-guide/cortex-code/extensibility)
+now document an optional `tools:` list in skill frontmatter, naming
+runtime tool IDs that differ per surface (`sql_execute` in CLI,
+`snowflake_sql_execute` in Desktop). Every skill here uses only built-in
+file, shell, and question tools available on both surfaces, so a `tools:`
+list would add a per-surface maintenance cost and solve nothing. Revisit
+if a skill starts needing a tool that isn't always present.
 
 ## No byte/token ceiling on the memory file
 

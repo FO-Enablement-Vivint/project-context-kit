@@ -14,9 +14,9 @@ machine with only this plugin installed.
 | Skill | Invocation | Purpose |
 |---|---|---|
 | `bootstrap` | command-only | One-time setup: creates `config.json`, the memory file, and (optionally) canonical/ownership/vocabulary/design docs. Records the installed plugin version for `doctor` to check later. |
-| `session-start` | command + natural language | Run at the start of every session: git sync, cold-start memory bootstrap, active plans. |
-| `wrap-up` | command + natural language | Run at the end of every session: memory sync, plan hygiene, pattern promotion, quality gate, commit. |
-| `doctor` | command + natural language | Audit an already-bootstrapped project for drift — stale `configVersion`, changelog-style Session State, paragraph-length bullets, a CLAUDE.md shadowing AGENTS.md. Diagnoses only; fixes only with confirmation. |
+| `session-start` | command + natural language | Run at the start of every session: fast-forward-only git sync (asks before rebasing a diverged branch), memory read, active plans. |
+| `wrap-up` | command + natural language | Run at the end of every session: memory update within budget, plan hygiene, pattern promotion, quality gate, commits — and a push only after you've seen the memory diff and confirmed. Lite and sprint modes live in `skills/references/wrap-modes.md`. |
+| `doctor` | command + natural language | Audit an already-bootstrapped project for drift — stale `configVersion`, changelog-style Session State, paragraph-length bullets, a CLAUDE.md shadowing AGENTS.md, stale locks, pre-1.3 cache leftovers. Diagnoses only; fixes only with confirmation. |
 | `help` | command + natural language | Config-aware guide — generic if unconfigured, concrete once set up — plus a map of how every skill in this kit fits together. |
 | `domain-vocabulary` | command + natural language | Active glossary/ADR-lite discipline for domain terms: definitions, fuzzy-term challenges, concrete-scenario stress-testing, code cross-referencing, and a 3-part test for when a decision is actually ADR-worthy. Supports multi-context repos via `CONTEXT-MAP.md`. |
 | `design-soul` | command + natural language | Active discipline for design tokens, component conventions, interaction rules — same ADR-lite/scenario-stress-testing shape as `domain-vocabulary`, for visual/interaction language instead of naming. |
@@ -25,7 +25,7 @@ machine with only this plugin installed.
 | `frontier-interview` | model-composed only | Shared interview primitive (decision tree + rounds). Composes with the skills below; not typically invoked by name. |
 | `interview-me` | command + natural language | Runs `frontier-interview` on a plan/design/idea, reports the resolved decisions back. |
 | `interview-with-docs` | command + natural language | Same as `interview-me`, but routes each resolved decision into `domain-vocabulary`/`design-soul` inline. |
-| `semantic-registry` | command + natural language (checker itself runs via `wrap-up`'s quality gate) | Opt-in, grep-based drift checker: banned synonyms, missing documented code references, multi-file value agreement. |
+| `semantic-registry` | command + natural language (checker runs in `wrap-up`'s quality gate, or on request) | Opt-in, grep-based drift checker: case-insensitive banned synonyms, missing documented code references, multi-file value agreement. Never parses code. |
 
 ## Installing / reinstalling / updating
 
@@ -36,9 +36,11 @@ GitHub-hosted CoCo plugin:
 
 - **Fresh install on a new machine**: ask CoCo to install
   `github:ashleylmartin/project-context-kit#main` (or a specific tag once
-  a release exists) — `github-plugin-installer` clones it into
-  `~/.snowflake/cortex/plugins/project-context-kit/` and registers it in
-  `~/.snowflake/cortex/plugins/registry.json`.
+  a release exists), or run
+  `cortex plugin install ashleylmartin/project-context-kit`. Skills
+  resolve the plugin's own files relative to themselves, so any install
+  location works; `bootstrap` records the absolute checker path it finds
+  in `qualityGate`.
 - **Reinstall / re-sync after upstream changes**: use the per-card Sync
   button (or re-run the installer) — it re-fetches from the `github`
   descriptor already recorded in `registry.json`, so there's nothing to
