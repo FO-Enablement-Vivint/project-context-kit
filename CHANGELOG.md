@@ -1,5 +1,11 @@
 # project-context-kit
 
+## 1.3.1
+
+### Patch Changes
+
+- [`272438a`](https://github.com/ashleylmartin/project-context-kit/commit/272438a7f73c6bb4cafd4ed20d34ff5d651238d1) Thanks [@ashleylmartin](https://github.com/ashleylmartin)! - `qualityGate` entries can use a `{pluginRoot}` token (e.g. `node {pluginRoot}/scripts/check-semantic-registry.mjs .`), which `wrap-up` replaces with the single-quoted plugin root before running the command. The config can now be committed and shared across machines and install locations. `bootstrap` and `semantic-registry` write the token by default, and `doctor` offers to convert existing absolute or `~` plugin paths. Plain absolute paths still work.
+
 ## 1.3.0
 
 ### Minor Changes
