@@ -17,9 +17,12 @@
 // Exit 0: no drift (or not configured). Exit 1: drift found, printed to stderr.
 //
 // Known limitation (documented, not fixed -- this is a best-effort grep
-// checker, not a real parser): bannedSynonyms matches on word boundaries,
-// so it catches a standalone identifier ("customer") but NOT the same
-// text embedded inside a camelCase identifier ("chargeCustomer"). A real
+// checker, not a real parser): bannedSynonyms matches case-insensitively
+// on word boundaries (no adjacent letter, digit, or `_`), so it catches a
+// standalone or kebab-case segment ("Customer", "customer-id") but NOT the
+// same text embedded inside a camelCase identifier ("chargeCustomer").
+// `-` deliberately counts as a boundary: kebab-case keys, CSS classes, and
+// file names are identifiers too, and a banned term inside one is drift. A real
 // per-language tokenizer could catch that; this checker deliberately
 // doesn't attempt one (see semantic-registry/SKILL.md's Non-Goals).
 
@@ -71,7 +74,36 @@ function readSafe(relPath) {
   }
 }
 
-const files = trackedFiles();
+// Optional registry.ignore globs (`*` within a segment, `**` across), plus
+// CHANGELOG.md anywhere -- changelogs legitimately record old names.
+function globToRegExp(glob) {
+  let re = "";
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i];
+    if (c === "*" && glob[i + 1] === "*") {
+      re += ".*";
+      i++;
+      if (glob[i + 1] === "/") i++;
+    } else if (c === "*") re += "[^/]*";
+    else if (c === "?") re += "[^/]";
+    else re += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${re}$`);
+}
+const ignoreRes = (registry.ignore ?? []).map(globToRegExp);
+function isIgnored(relPath) {
+  if (relPath === "CHANGELOG.md" || relPath.endsWith("/CHANGELOG.md")) return true;
+  return ignoreRes.some((re) => re.test(relPath));
+}
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// Identifier boundary that also works when the term starts/ends with a
+// non-word character (`\b` doesn't: "c++" never matches `\bc\+\+\b`).
+const boundedRe = (s, flags = "") => new RegExp(`(?<!\\w)${escapeRe(s)}(?!\\w)`, flags);
+
+// Ignored files are skipped by both bannedSynonyms and codeReferences (a
+// symbol found only in CHANGELOG.md or an ignored file counts as missing).
+const files = trackedFiles().filter((f) => !isIgnored(f));
 const fileContents = new Map(); // lazy cache
 function contentOf(relPath) {
   if (!fileContents.has(relPath)) fileContents.set(relPath, readSafe(relPath));
@@ -82,7 +114,7 @@ function contentOf(relPath) {
 for (const entry of registry.bannedSynonyms ?? []) {
   const { term, avoid = [], sourceDoc } = entry;
   for (const synonym of avoid) {
-    const wordRe = new RegExp(`\\b${synonym.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
+    const wordRe = boundedRe(synonym, "i");
     for (const relPath of files) {
       if (relPath === sourceDoc || relPath === registryRelPathPosix) continue; // the doc defining the term (or the registry itself) may legitimately mention it
       const content = contentOf(relPath);
@@ -98,7 +130,7 @@ for (const entry of registry.bannedSynonyms ?? []) {
 // --- Check 2: documented code references exist ---
 for (const entry of registry.codeReferences ?? []) {
   const { term, symbol, sourceDoc } = entry;
-  const symbolRe = new RegExp(`\\b${symbol.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
+  const symbolRe = boundedRe(symbol);
   let found = false;
   for (const relPath of files) {
     if (relPath === sourceDoc || relPath === registryRelPathPosix) continue;

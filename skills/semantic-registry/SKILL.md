@@ -1,11 +1,11 @@
 ---
 name: semantic-registry
-description: "Grep-based, config-gated, opt-in drift checker: banned synonyms used as identifiers, documented code references that no longer exist, and multi-file value agreement (e.g. a design token declared in two places that have drifted apart). Not a per-language AST/lint system -- best-effort text matching only. Triggers: semantic registry, check for drift, banned synonym check, is this term still accurate, check value agreement, register this term for drift checking."
+description: "Opt-in, grep-based drift checker for documented terms and tokens: banned synonyms in use, documented code symbols that no longer exist, values that disagree across files. Triggers: semantic registry, check for drift, register this term for drift checking."
 ---
 
 # Semantic Registry
 
-A standalone, opt-in drift checker that catches the *opposite* direction
+An opt-in drift checker that catches the *opposite* direction
 from `frontier-interview`'s doc-freshness pass: that pass catches
 under-documentation (a decision made, never written down); this catches
 **staleness** — something *was* documented, and the code (or a sibling
@@ -14,8 +14,8 @@ coherence bidirectional.
 
 This is a grep-based checker, not a real per-language parser — see
 Non-Goals below. It composes with `domain-vocabulary`/`design-soul` (which
-populate the registry as terms/tokens are defined) but never runs on its
-own initiative; it only fires as part of `wrap-up`'s quality gate, and
+populate the registry as terms/tokens are defined). The check runs inside
+`wrap-up`'s quality gate, and whenever the user asks for it directly —
 only in projects that opted in.
 
 ## When this is offered
@@ -40,6 +40,7 @@ three arrays — one per check kind:
   "codeReferences": [
     { "term": "tenant", "symbol": "TenantId", "sourceDoc": "CONTEXT.md" }
   ],
+  "ignore": ["docs/archive/**"],
   "valueAgreement": [
     {
       "name": "primary-color-hex",
@@ -55,15 +56,17 @@ three arrays — one per check kind:
 
 - **`bannedSynonyms`** — one entry per glossary/token term that has
   `Avoid` synonyms. Repo-wide, whole-word grep for each `avoid` string,
-  outside the `sourceDoc` itself. Flags any hit.
+  outside the `sourceDoc` itself, case-insensitive. Flags any hit.
 - **`codeReferences`** — one entry per term/token whose glossary/design
   entry names a specific code symbol or class name. Repo-wide grep for
   that `symbol`; flags **zero matches** (the symbol was renamed/removed
   but the doc still claims it exists).
 - **`valueAgreement`** — one entry per named value that must agree across
-  N files (generalizes comp-in-a-box's CSS-token-parity check beyond CSS
-  specifically). Each `files[]` entry gives a path and a regex whose first
+  N files (a CSS-token parity check, generalized beyond CSS). Each `files[]` entry gives a path and a regex whose first
   capture group extracts the value from that file; flags any disagreement.
+- **`ignore`** (optional) — glob patterns (`*` within a path segment, `**`
+  across segments) for files the synonym and code-reference checks skip.
+  `CHANGELOG.md` is always skipped: it legitimately records old names.
 
 ## Step 1: Seed the registry (first use only)
 
@@ -73,12 +76,11 @@ at the default path, set `semanticRegistry` in `config.json`, and add the
 checker command to `qualityGate` if it isn't already there:
 
 ```
-node ~/.snowflake/cortex/plugins/project-context-kit/scripts/check-semantic-registry.mjs .
+node <plugin root>/scripts/check-semantic-registry.mjs .
 ```
 
-(That absolute path assumes this plugin is installed at the standard
-per-user location. If it's installed elsewhere on this machine, use the
-actual install path instead.)
+with `<plugin root>` resolved to an absolute path per
+`../references/paths.md` → "Plugin root".
 
 ## Step 2: Populate entries as terms/tokens are resolved
 
@@ -100,10 +102,9 @@ step silently (their own docs still get written normally).
 
 ## Step 3: Running the check
 
-This never runs standalone as its own command — it surfaces as the
-`qualityGate` entry from Step 1, executed by `wrap-up` Step 4 like every
-other quality-gate command, in order, stopping and reporting on failure
-like the rest of the gate. The script itself:
+Normally it runs as the `qualityGate` entry from Step 1, in order with the
+rest of `wrap-up` Step 4's gate. On direct request, run that same command
+and report the findings. The script itself:
 
 1. Exits 0 immediately if `config.json` has no `semanticRegistry` path
    (not opted in — harmless even if the command is present in
