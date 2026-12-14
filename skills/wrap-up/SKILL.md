@@ -96,7 +96,8 @@ landed anywhere permanent.
 ## Step 4: Quality gate
 
 Run each `qualityGate` command in order; stop and report on the first
-failure. Empty array → skip and say so in the summary.
+failure. Substitute any `{pluginRoot}` token first, per
+`../references/paths.md` → "The `{pluginRoot}` token". Empty array → skip and say so in the summary.
 
 The `semantic-registry` checker, if opted into, is one entry in this same
 array. A failure there means documented terminology/design claims drifted

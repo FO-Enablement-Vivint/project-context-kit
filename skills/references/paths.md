@@ -16,8 +16,27 @@ install location — the plugin can be installed anywhere, by either harness.
   (or `.claude-plugin/plugin.json` if that's the one present; both carry
   the same version).
 - **Drift checker**: `<plugin root>/scripts/check-semantic-registry.mjs`.
-  `qualityGate` stores it as an absolute path, because a gate command runs
-  from the project root with no knowledge of where the plugin lives.
+  `qualityGate` refers to it through the `{pluginRoot}` token (below), so
+  the committed config works on every machine and install location.
+
+### The `{pluginRoot}` token
+
+A `qualityGate` entry may contain the literal token `{pluginRoot}`, e.g.
+`node {pluginRoot}/scripts/check-semantic-registry.mjs .`. Before running
+such an entry, replace every occurrence of the token with the plugin root
+resolved above, **wrapped in single quotes** (any `'` inside the path
+written as `'\''`), then run the result from the project root. Quoting the
+root alone is enough even when the path contains spaces — the shell joins
+`'/path with space'/scripts/...` into one word:
+
+```
+node '/Users/me/My Plugins/project-context-kit'/scripts/check-semantic-registry.mjs .
+```
+
+No environment variable is involved; the agent running the gate does the
+substitution. Entries without the token run exactly as written, so older
+configs with an absolute checker path keep working (`doctor` offers to
+convert them).
 
 ## Advisory concurrency lock
 

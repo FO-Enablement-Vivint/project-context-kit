@@ -172,9 +172,10 @@ preference:
 - `releaseNotesFile: null` unless the user opted in — then a repo-relative
   `.md` path (e.g. `docs/RELEASE_NOTES.md`). `wrap-up`'s first run seeds
   the file via `../references/release-notes.md`.
-- `qualityGate`: the semantic-registry checker, if opted into, as the
-  absolute path `<plugin root>/scripts/check-semantic-registry.mjs .`
-  prefixed with `node`.
+- `qualityGate`: the semantic-registry checker, if opted into, as
+  `node {pluginRoot}/scripts/check-semantic-registry.mjs .` — the literal
+  token, never a resolved path (`../references/paths.md` → "The
+  `{pluginRoot}` token").
 - `commitFooter`: the standard Cortex Code attribution footer (see
   `config-schema.md`) unless the user wants something else.
 

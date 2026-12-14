@@ -1,6 +1,6 @@
 ---
 name: doctor
-description: "Audit and repair an already-bootstrapped project-memory setup: stale configVersion, dangling doc paths, unconfigured plan sources, an over-budget memory file, CLAUDE.md shadowing AGENTS.md, stale locks. Fixes only with confirmation. Triggers: doctor, audit memory, is memory drifted, is this config out of date."
+description: "Audit and repair an already-bootstrapped project-memory setup: stale configVersion, dangling doc paths, machine-specific qualityGate paths, unconfigured plan sources, an over-budget memory file, CLAUDE.md shadowing AGENTS.md, stale locks. Fixes only with confirmation. Triggers: doctor, audit memory, is memory drifted, is this config out of date."
 ---
 
 # Project Memory — Doctor
@@ -53,6 +53,18 @@ checker command in `qualityGate` will fail every `wrap-up` until it's
 recreated or the entry is removed — flag it the same way. Ask the user
 whether to remove the stale entry (and its `qualityGate` command, for
 `semanticRegistry`) or recreate the file; don't guess which.
+
+## Step 2b: Check for machine-specific plugin paths in `qualityGate`
+
+A `qualityGate` entry that names a script under this plugin by absolute
+path (`/…/scripts/check-semantic-registry.mjs`) or `~` path only runs on
+machines where the plugin is installed at that exact location. For each
+such entry, show the current string and the converted one — the plugin
+path portion replaced with the `{pluginRoot}` token
+(`../references/paths.md` → "The `{pluginRoot}` token"), e.g.
+`node {pluginRoot}/scripts/check-semantic-registry.mjs .` — and ask whether
+to convert it. Write `config.json` only on an explicit yes; a declined
+conversion keeps working on this machine, so report it and move on.
 
 ## Step 3: Check for plan-source drift
 

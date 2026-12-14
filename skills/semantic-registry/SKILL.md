@@ -76,11 +76,12 @@ at the default path, set `semanticRegistry` in `config.json`, and add the
 checker command to `qualityGate` if it isn't already there:
 
 ```
-node <plugin root>/scripts/check-semantic-registry.mjs .
+node {pluginRoot}/scripts/check-semantic-registry.mjs .
 ```
 
-with `<plugin root>` resolved to an absolute path per
-`../references/paths.md` → "Plugin root".
+Write the `{pluginRoot}` token literally, not a resolved path — it keeps the
+committed config portable (`../references/paths.md` → "The `{pluginRoot}`
+token").
 
 ## Step 2: Populate entries as terms/tokens are resolved
 
@@ -104,7 +105,7 @@ step silently (their own docs still get written normally).
 
 Normally it runs as the `qualityGate` entry from Step 1, in order with the
 rest of `wrap-up` Step 4's gate. On direct request, run that same command
-and report the findings. The script itself:
+(token substituted) and report the findings. The script itself:
 
 1. Exits 0 immediately if `config.json` has no `semanticRegistry` path
    (not opted in — harmless even if the command is present in
