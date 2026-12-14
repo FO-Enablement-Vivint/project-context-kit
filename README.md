@@ -74,7 +74,9 @@ are still in lockstep without changing anything.
 Steps 3–4 can be run locally on `main` instead of waiting for the PR merge
 when you want the bump to land immediately:
 
-1. `npm run version`, then commit the version bump.
+1. `npm run version`, then commit the version bump. Locally it needs a
+   `GITHUB_TOKEN` for the changelog generator; without one it fails and
+   writes nothing, so run `GITHUB_TOKEN=$(gh auth token) npm run version`.
 2. Push `main` — **don't tag locally first.** The Release Action runs on
    the push, finds no tag for the new version, and creates both the tag and
    the GitHub Release itself (this is what happened for v1.2.0).
